@@ -1,8 +1,8 @@
 {
   "name": "@omdsh-dev/dsh-annotation",
-  "version": "1.3.13",
+  "version": "1.4.0",
   "type": "module",
-  "description": "DSH Web selection-annotation plugin: select assistant text, annotate (optional), and press Enter to send the annotation block with your message — the model replies to each annotation by number, with hoverable chips in the reply.",
+  "description": "DSH Web selection plugin with independent Add to conversation and Annotation flows, Codex-style composer references, sidebar support, and occlusion-safe highlights.",
   "main": "index.mjs",
   "exports": {
     ".": "./index.mjs",
@@ -26,7 +26,7 @@
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/omdsh-dev/dsh-annotation.git"
+    "url": "git+https://github.com/liubo2355-hub/dsh-annotation.git"
   },
   "dsh": {
     "bundle": {

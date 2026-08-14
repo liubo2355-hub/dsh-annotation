@@ -125,16 +125,39 @@ window.__ModuleLoader__.load({
         '  outline: none; resize: vertical; transition: border-color .15s ease; }',
         '.dsh-ann-input:focus { border-color: var(--dsw-alias-text-accent, #4c9aff); }',
         '.dsh-ann-input::placeholder { color: var(--dsw-alias-label-dimmed); }',
+        'html[data-dsh-ann-has-reference] [data-composer-card] [data-input-scroll] {',
+        '  box-sizing: border-box !important; min-height: 112px !important; height: 112px !important;',
+        '  padding-top: 50px !important; }',
+        '[data-composer-card][data-dsh-ann-count]::before {',
+        '  content: "▰  " attr(data-dsh-ann-count); position: absolute; z-index: 8; top: 12px; left: 14px;',
+        '  display: inline-flex; align-items: center; height: 36px; padding: 0 13px;',
+        '  border-radius: 18px; border: 1px solid var(--dsw-alias-border-l2);',
+        '  background: var(--dsw-alias-bg-layer-1); color: var(--dsw-alias-label-primary);',
+        '  box-shadow: 0 1px 3px rgba(0,0,0,.08); font-family: var(--dsw-font-family,system-ui);',
+        '  font-size: 13px; font-weight: 600; line-height: 36px; cursor: pointer; user-select: none; }',
+        '.dsh-ann-composer-chip { position: fixed; z-index: 1150;',
+        '  display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 13px;',
+        '  border-radius: 18px; border: 1px solid var(--dsw-alias-border-l2);',
+        '  background: var(--dsw-alias-bg-layer-1); color: var(--dsw-alias-label-primary);',
+        '  box-shadow: 0 1px 3px rgba(0,0,0,.08); font-family: var(--dsw-font-family,system-ui);',
+        '  font-size: 13px; font-weight: 600; cursor: pointer; user-select: none; }',
+        '.dsh-ann-composer-chip:hover { background: var(--dsw-alias-interactive-bg-hover); }',
+        '.dsh-ann-composer-chip svg { width: 15px; height: 15px; color: var(--dsw-alias-label-tertiary); }',
         '.dsh-ann-row { display: flex; gap: 8px; margin-top: 10px; justify-content: flex-end; }',
         '.dsh-ann-cancel { display: inline-flex; align-items: center; height: 28px; padding: 0 12px;',
         '  border: 1px solid var(--dsw-alias-border-l2); border-radius: 14px;',
         '  background: transparent; color: var(--dsw-alias-label-primary);',
         '  font-family: inherit; font-size: 12px; cursor: pointer; }',
         '.dsh-ann-cancel:hover { background: var(--dsw-alias-interactive-bg-hover); }',
+        '.dsh-ann-delete { display: inline-flex; align-items: center; height: 28px; padding: 0 12px;',
+        '  margin-right: auto; border: 1px solid rgba(255,95,87,.45); border-radius: 14px;',
+        '  background: transparent; color: var(--dsw-alias-state-error-primary,#ff6b6b);',
+        '  font-family: inherit; font-size: 12px; cursor: pointer; }',
+        '.dsh-ann-delete:hover { background: rgba(255,95,87,.12); }',
         '.dsh-ann-error { color: var(--dsw-alias-state-error-primary, #ff7a7a);',
         '  font-size: 12px; margin-top: 8px; word-break: break-word; }',
         '.dsh-ann-hl { position: fixed; z-index: 900; background: rgba(255, 195, 0, .15);',
-        '  border-radius: 2px; pointer-events: none; animation: dsh-ann-fadein .15s ease; }',
+        '  border-radius: 2px; pointer-events: none; }',
         '.dsh-ann-num { position: fixed; z-index: 940; display: inline-flex; align-items: center;',
         '  justify-content: center; min-width: 16px; height: 16px; padding: 0 4px;',
         '  border-radius: 8px; border: 1px solid rgba(255, 255, 255, .3);',
@@ -144,7 +167,6 @@ window.__ModuleLoader__.load({
         '  transition: filter .12s ease; }',
         '.dsh-ann-num:hover { filter: brightness(1.15); }',
         '.dsh-ann-tip { animation: dsh-ann-pop .12s var(--ds-ease-in-out, ease); }',
-        '@keyframes dsh-ann-fadein { from { opacity: 0; } to { opacity: 1; } }',
       ].join('\n')
       document.head.appendChild(style)
     }
@@ -155,6 +177,7 @@ window.__ModuleLoader__.load({
     // 出现在助手消息主体上，只留在用户行与 turn 尾节点）；保留旧判别式兜底
     // 兼容回滚旧 snapshot，并排除新版 data-turn-tail 误判。
     function isAssistantRow(el) {
+      if (el.hasAttribute('data-dsh-annotation-source')) return true
       if (el.matches('[data-chat-flow-kind="assistant-step"]')) return true
       return el.hasAttribute('data-time-hover-root')
         && el.querySelector('[class*="bubble"]') === null
@@ -164,6 +187,7 @@ window.__ModuleLoader__.load({
     function assistantRowOf(node) {
       var el = (node instanceof Element) ? node : (node !== null ? node.parentElement : null)
       while (el !== null && el !== document.body) {
+        if (el.hasAttribute('data-dsh-annotation-source')) return el
         if (el.hasAttribute('data-chat-flow-kind')) {
           return el.getAttribute('data-chat-flow-kind') === 'assistant-step' ? el : null
         }
@@ -176,10 +200,11 @@ window.__ModuleLoader__.load({
     }
 
     function assistantRows() {
+      var sources = Array.prototype.slice.call(document.querySelectorAll('[data-dsh-annotation-source]'))
       var modern = document.querySelectorAll('[data-chat-flow-kind="assistant-step"]')
-      if (modern.length > 0) return Array.prototype.slice.call(modern)
+      if (modern.length > 0) return Array.prototype.slice.call(modern).concat(sources)
       return Array.prototype.slice.call(document.querySelectorAll('[data-time-hover-root]'))
-        .filter(isAssistantRow)
+        .filter(isAssistantRow).concat(sources)
     }
 
     /** 全部消息行（用户 + 助手 + 其它节点）：新版走 data-chat-flow-kind，
@@ -602,6 +627,9 @@ window.__ModuleLoader__.load({
         el: null,
       }
 
+      function isChatQuote(q) { return q !== null && q !== undefined && q.kind === 'chat' }
+      function chatQuotes() { return ui.quotes.filter(isChatQuote) }
+
       var ignoreUntil = 0
       var settleTimer = null
 
@@ -743,6 +771,7 @@ window.__ModuleLoader__.load({
         anchorRaf = true
         requestAnimationFrame(function () {
           anchorRaf = false
+          if (ui.quotes.length > 0) updateChip()
           if (ui.quotes.length > 0) renderMarkers()
           if (ui.mode !== 'actions' || ui.quote === '') return
           var rect = null
@@ -785,7 +814,8 @@ window.__ModuleLoader__.load({
           var el = t instanceof Element ? t : (t && t.parentElement)
           if (el === null || !el.closest) return true
           if (el.closest('[data-composer-card]') || el.closest('[data-input-scroll]')
-            || el.closest('[data-annotation-for-dsh]') || el.closest('[data-annotation-overlay]')) {
+            || el.closest('[data-annotation-for-dsh]') || el.closest('[data-annotation-overlay]')
+            || el.closest('[data-annotation-chip]') || el.closest('[data-annotation-tip-layer]')) {
             continue
           }
           return true
@@ -812,7 +842,7 @@ window.__ModuleLoader__.load({
         // 批注清单 + 用户输入的问题。用户始终看不到文本被塞进去。
         // IME 铁律（v1.3.10 修了 nativeEvent.keyCode；v1.3.11 补 compositionend
         // 后 Enter keyCode=13 的时序洞）：合成期 / 上屏确认 Enter 绝不能 setDraft。
-        if (e.key === 'Enter' && ui.quotes.length > 0 && !isImeKeyBlocked(e)) {
+        if (e.key === 'Enter' && chatQuotes().length > 0 && !isImeKeyBlocked(e)) {
           var ta = e.target
           if (ta instanceof HTMLTextAreaElement && ta.closest && ta.closest('[data-composer-card]') !== null) {
             attachAndSend()
@@ -854,12 +884,20 @@ window.__ModuleLoader__.load({
           bar.className = 'dsh-ann-bar'
           bar.style.left = ui.pos.left + 'px'
           bar.style.top = ui.pos.top + 'px'
-          var already = ui.quotes.some(function (q) { return q.text === ui.quote })
+          var alreadyChat = ui.quotes.some(function (q) { return q.text === ui.quote && q.kind === 'chat' })
+          var alreadyAnnotation = ui.quotes.some(function (q) { return q.text === ui.quote && q.kind !== 'chat' })
           bar.appendChild(ghostButton(
-            already ? null : ICONS.plus,
-            already ? '已批注' : '批注',
-            already ? '这段内容已在批注清单中' : '为选中的内容写一条批注',
-            already,
+            alreadyChat ? null : ICONS.plus,
+            alreadyChat ? '已添加' : '添加到对话',
+            alreadyChat ? '这段内容已添加到当前对话' : '把选中的原文引用到输入框',
+            alreadyChat,
+            addToChat,
+          ))
+          bar.appendChild(ghostButton(
+            alreadyAnnotation ? null : ICONS.plus,
+            alreadyAnnotation ? '已批注' : '批注',
+            alreadyAnnotation ? '这段内容已在批注清单中' : '为选中的内容写一条批注',
+            alreadyAnnotation,
             enterEditing,
           ))
           host.appendChild(bar)
@@ -895,6 +933,14 @@ window.__ModuleLoader__.load({
           card.appendChild(ta)
           var row = document.createElement('div')
           row.className = 'dsh-ann-row'
+          if (ui.editingId !== null) {
+            var delEditing = document.createElement('button')
+            delEditing.className = 'dsh-ann-delete'
+            delEditing.type = 'button'
+            delEditing.textContent = '删除批注'
+            delEditing.addEventListener('click', deleteEditingAnnotation)
+            row.appendChild(delEditing)
+          }
           var cancel = document.createElement('button')
           cancel.className = 'dsh-ann-cancel'
           cancel.type = 'button'
@@ -929,94 +975,123 @@ window.__ModuleLoader__.load({
       }
 
       // ---------- 批注标记 ----------
-      var markersSig = null
-      function markersSignature() {
-        var parts = []
-        for (var i = 0; i < ui.quotes.length; i++) {
-          var q = ui.quotes[i]
-          var range = locateQuote(q.text, q)
-          if (range === null) { parts.push(q.id + ':gone'); continue }
-          var rects = range.getClientRects()
-          for (var c = 0; c < rects.length; c++) {
-            var r = rects[c]
-            if (r.width === 0 || r.height === 0) continue
-            parts.push(q.id + ':' + Math.round(r.left) + ',' + Math.round(r.top) + ',' + Math.round(r.width) + ',' + Math.round(r.height))
+      /** 高亮只显示在当前可见内容区。原文滚到固定输入框下面时，浮层必须隐藏，
+       *  否则看起来像输入框自身被高亮；离屏编号也不能被强行夹到窗口顶部。 */
+      function markerRectVisible(rect, sourceRow) {
+        if (rect.width <= 0 || rect.height <= 0) return false
+        if (rect.bottom <= 0 || rect.top >= window.innerHeight
+          || rect.right <= 0 || rect.left >= window.innerWidth) return false
+        var blockers = document.querySelectorAll('[data-composer-card], header, [role="banner"]')
+        for (var i = 0; i < blockers.length; i++) {
+          var b = blockers[i].getBoundingClientRect()
+          if (rect.left < b.right && rect.right > b.left && rect.top < b.bottom && rect.bottom > b.top) {
+            return false
           }
-          if (rects.length > 0) parts.push(q.id + ':chip')
         }
-        return parts.join('|')
+        // 通用遮挡检测：检查文字矩形中心真正位于哪个 DOM 元素上。
+        // 若顶部栏、输入框或其它 fixed/sticky 面板盖住了原文，命中的元素
+        // 就不再属于原消息行，此时隐藏浮层，避免高亮穿透到面板上。
+        if (sourceRow !== null && document.elementsFromPoint) {
+          var x = Math.max(0, Math.min(window.innerWidth - 1, rect.left + rect.width / 2))
+          var y = Math.max(0, Math.min(window.innerHeight - 1, rect.top + rect.height / 2))
+          var stack = document.elementsFromPoint(x, y)
+          var top = null
+          for (var s = 0; s < stack.length; s++) {
+            var hit = stack[s]
+            if (overlay.contains(hit) || host.contains(hit)) continue
+            top = hit
+            break
+          }
+          if (top !== null && !sourceRow.contains(top)) return false
+        }
+        return true
       }
 
+      /** 滚动时复用已有 DOM，只更新坐标；避免逐帧清空/重建造成闪动。 */
       function renderMarkers() {
-        var sig = markersSignature()
-        if (sig !== markersSig) {
-          markersSig = sig
-          overlay.textContent = ''
-          buildMarkers()
-        }
-      }
-
-      function buildMarkers() {
-        if (ui.quotes.length === 0) return
+        var wanted = Object.create(null)
         var placed = []
         for (var i = 0; i < ui.quotes.length; i++) {
           var q = ui.quotes[i]
+          if (q.external === true) continue
           var range = locateQuote(q.text, q)
           if (range === null) continue
+          var sourceRow = assistantRowOf(range.commonAncestorContainer)
+          if (sourceRow === null) continue
           var rects = range.getClientRects()
+          var anchor = null
           for (var c = 0; c < rects.length; c++) {
             var rect = rects[c]
-            if (rect.width === 0 || rect.height === 0) continue
-            var hl = document.createElement('div')
-            hl.className = 'dsh-ann-hl'
-            hl.style.left = rect.left + 'px'
-            hl.style.top = rect.top + 'px'
-            hl.style.width = rect.width + 'px'
-            hl.style.height = rect.height + 'px'
-            overlay.appendChild(hl)
-          }
-          var anchor = null
-          for (var k = 0; k < rects.length; k++) {
-            var r = rects[k]
-            if (r.width === 0 || r.height === 0) continue
-            if (r.top > -8 && r.top < window.innerHeight) { anchor = r; break }
-          }
-          if (anchor === null && rects.length > 0 && rects[0].width > 0) anchor = rects[0]
-          if (anchor !== null) {
-            var chip = document.createElement('div')
-            chip.className = 'dsh-ann-num'
-            chip.textContent = String(i + 1)
-            var chipTop = anchor.top - 20
-            if (chipTop < 4) chipTop = Math.min(anchor.top + 2, window.innerHeight - 22)
-            if (chipTop < 4) chipTop = 4
-            var chipLeft = Math.max(4, Math.min(anchor.left - 4, window.innerWidth - 24))
-            var tries = 0
-            while (tries < 12) {
-              var clash = false
-              for (var p = 0; p < placed.length; p++) {
-                var bp = placed[p]
-                if (Math.abs(bp.left - chipLeft) < 18 && Math.abs(bp.top - chipTop) < 18) {
-                  clash = true
-                  break
-                }
-              }
-              if (!clash) break
-              chipLeft += 18
-              if (chipLeft > window.innerWidth - 24) { chipLeft = 4; chipTop += 18 }
-              tries++
+            if (!markerRectVisible(rect, sourceRow)) continue
+            var hkey = q.id + ':hl:' + c
+            wanted[hkey] = {
+              kind: 'hl', left: rect.left, top: rect.top,
+              width: rect.width, height: rect.height,
             }
-            placed.push({ left: chipLeft, top: chipTop })
-            chip.style.left = chipLeft + 'px'
-            chip.style.top = chipTop + 'px'
-            ;(function (q) {
-              chip.addEventListener('click', function (ev) {
-                ev.stopPropagation()
-                openEditorFor(q)
-              })
-            })(q)
-            overlay.appendChild(chip)
+            if (anchor === null) anchor = rect
+          }
+          if (anchor === null) continue
+          var chipTop = anchor.top - 20
+          if (chipTop < 4) chipTop = anchor.bottom + 2
+          if (chipTop < 4 || chipTop > window.innerHeight - 22) continue
+          var chipLeft = Math.max(4, Math.min(anchor.left - 4, window.innerWidth - 24))
+          var tries = 0
+          while (tries < 12) {
+            var clash = false
+            for (var p = 0; p < placed.length; p++) {
+              var bp = placed[p]
+              if (Math.abs(bp.left - chipLeft) < 18 && Math.abs(bp.top - chipTop) < 18) {
+                clash = true
+                break
+              }
+            }
+            if (!clash) break
+            chipLeft += 18
+            if (chipLeft > window.innerWidth - 24) { chipLeft = 4; chipTop += 18 }
+            tries++
+          }
+          placed.push({ left: chipLeft, top: chipTop })
+          wanted[q.id + ':num'] = {
+            kind: 'num', left: chipLeft, top: chipTop, quote: q, label: String(i + 1),
           }
         }
+
+        var existing = Object.create(null)
+        var children = Array.prototype.slice.call(overlay.children)
+        for (var e = 0; e < children.length; e++) {
+          var oldKey = children[e].getAttribute('data-dsh-marker-key')
+          if (oldKey !== null) existing[oldKey] = children[e]
+        }
+        Object.keys(wanted).forEach(function (key) {
+          var spec = wanted[key]
+          var el = existing[key]
+          if (el === undefined) {
+            el = document.createElement('div')
+            el.setAttribute('data-dsh-marker-key', key)
+            el.className = spec.kind === 'hl' ? 'dsh-ann-hl' : 'dsh-ann-num'
+            if (spec.kind === 'num') {
+              el.addEventListener('click', function (ev) {
+                ev.stopPropagation()
+                var id = el.getAttribute('data-dsh-quote-id')
+                for (var qi = 0; qi < ui.quotes.length; qi++) {
+                  if (ui.quotes[qi].id === id) { openEditorFor(ui.quotes[qi]); break }
+                }
+              })
+            }
+            overlay.appendChild(el)
+          }
+          delete existing[key]
+          el.style.left = spec.left + 'px'
+          el.style.top = spec.top + 'px'
+          if (spec.kind === 'hl') {
+            el.style.width = spec.width + 'px'
+            el.style.height = spec.height + 'px'
+          } else {
+            el.textContent = spec.label
+            el.setAttribute('data-dsh-quote-id', spec.quote.id)
+          }
+        })
+        Object.keys(existing).forEach(function (key) { existing[key].remove() })
       }
 
       // ---------- 动作 ----------
@@ -1091,20 +1166,23 @@ window.__ModuleLoader__.load({
       /** 组装批注块（编号 + 原文 + 批注，结尾带唯一的「提问：」分隔标记——
        *  不用「问题：」是因为标题行「回答我的问题：」里也含它，气泡隐藏手术会误命中）。 */
       function buildBlock() {
-        var parts = ui.quotes.map(function (q, i) {
+        var items = chatQuotes()
+        var parts = items.map(function (q, i) {
           var s = (i + 1) + '. ' + q.text.replace(/\n/g, '\n   ')
           if (q.note !== undefined && q.note.trim() !== '') {
             s += '\n   批注：' + q.note.replace(/\n/g, '\n    ')
           }
           return s
         })
-        return '我批注了以下 ' + ui.quotes.length + ' 处内容（编号与原文对应），请针对它们回答我的问题：\n\n'
+        return '我引用了以下 ' + items.length + ' 处内容（编号与原文对应），请结合它们回答我的问题：\n\n'
           + parts.join('\n\n')
-          + '\n\n请用「Annotation 1：…」到「Annotation ' + ui.quotes.length + '：…」的格式，逐条回应上面每一条批注，最后再回答我的问题。\n\n提问：'
+          + '\n\n请先理解上面的引用内容，再回答我的问题。\n\n提问：'
       }
 
       /** 提交前把批注块拼进 composer 草稿（随回车一起发送）。 */
       function attachAndSend() {
+        var items = chatQuotes()
+        if (items.length === 0) return
         var current = sessions.list.getSnapshot().current
         if (current === undefined) return
         try {
@@ -1114,10 +1192,10 @@ window.__ModuleLoader__.load({
           var st = shell.state.getSnapshot()
           var draft = st.draft || ''
           // 草稿已含批注块（上次追加未发送）→ 不重复追加。
-          if (draft.indexOf('我批注了以下') !== -1) return
+          if (draft.indexOf('我引用了以下') !== -1 || draft.indexOf('我批注了以下') !== -1) return
           var block = buildBlock()
           shell.setDraft(block + '\n' + draft)
-          console.log('[annotation] 批注块已拼入草稿，回车将随消息发送（' + ui.quotes.length + ' 条）')
+          console.log('[annotation] 引用块已拼入草稿，回车将随消息发送（' + items.length + ' 条）')
         } catch (err) {
           console.warn('[annotation] 批注拼稿失败：', err)
           showToast('批注拼稿失败，消息将不带批注发送：' + (err && err.message ? err.message : err))
@@ -1161,12 +1239,13 @@ window.__ModuleLoader__.load({
           }
           ui.editingId = null
         }
-        if (!ui.quotes.some(function (q) { return q.text === text })) {
+        if (!ui.quotes.some(function (q) { return q.text === text && q.kind !== 'chat' })) {
           var a = ui.pendingAnchor || { range: null, seqKey: '', rowHead: '', textOffset: -1, ctxBefore: '', ctxAfter: '' }
           ui.quotes.push({
             id: 'q-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 6),
             text: text,
             note: note,
+            kind: 'annotation',
             range: a.range,
             seqKey: a.seqKey,
             rowHead: a.rowHead,
@@ -1184,6 +1263,66 @@ window.__ModuleLoader__.load({
         focusComposer()
       }
 
+      // Codex 风格的一键引用：不弹出批注编辑框，直接把选中文字加入当前输入框。
+      // 原有“批注”入口仍保留，用户需要额外说明时可以继续使用。
+      function addToChat() {
+        var text = ui.quote
+        if (text === '') { showToast('没有选中的内容'); return }
+        if (ui.quotes.some(function (q) { return q.text === text && q.kind === 'chat' })) {
+          showToast('这段内容已经添加到对话')
+          closeToolbar()
+          return
+        }
+        var a = captureAnchor(text) || { range: null, seqKey: '', rowHead: '', textOffset: -1, ctxBefore: '', ctxAfter: '' }
+        ui.quotes.push({
+          id: 'q-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 6),
+          text: text,
+          note: '',
+          kind: 'chat',
+          external: false,
+          range: a.range,
+          seqKey: a.seqKey,
+          rowHead: a.rowHead,
+          textOffset: a.textOffset,
+          ctxBefore: a.ctxBefore,
+          ctxAfter: a.ctxAfter,
+        })
+        closeToolbar()
+        updateChip()
+        renderMarkers()
+        focusComposer()
+      }
+
+      // 供右侧栏等其它插件统一加入 Codex 风格引用气泡。
+      function onExternalAddToChat(event) {
+        var detail = event && event.detail
+        if (detail === null || detail === undefined || typeof detail.text !== 'string') return
+        var text = detail.text.trim()
+        if (text === '') return
+        detail.handled = true
+        if (ui.quotes.some(function (q) { return q.text === text && q.kind === 'chat' })) {
+          showToast('这段内容已经添加到对话')
+          focusComposer()
+          return
+        }
+        ui.quotes.push({
+          id: 'q-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 6),
+          text: text,
+          note: '',
+          kind: 'chat',
+          external: true,
+          range: null,
+          seqKey: '',
+          rowHead: '',
+          textOffset: -1,
+          ctxBefore: '',
+          ctxAfter: '',
+        })
+        updateChip()
+        focusComposer()
+      }
+      window.addEventListener('dsh:add-to-conversation', onExternalAddToChat)
+
       function removeQuote(id) {
         ui.quotes = ui.quotes.filter(function (q) { return q.id !== id })
         updateChip()
@@ -1191,6 +1330,19 @@ window.__ModuleLoader__.load({
         renderMarkers()
         // 面板正在显示时同步重建：否则删掉的条目还留在面板里，必须重新 hover 才消失。
         if (tipLayer.childNodes.length > 0) showChipTip()
+      }
+
+      function deleteEditingAnnotation() {
+        var id = ui.editingId
+        if (id === null) return
+        ui.editingId = null
+        ui.pendingAnchor = null
+        ui.noteDraft = ''
+        ui.error = null
+        removeQuote(id)
+        closeToolbar()
+        focusComposer()
+        showToast('批注已删除')
       }
 
       function closeToolbar() {
@@ -1207,31 +1359,39 @@ window.__ModuleLoader__.load({
       // ---------- 输入框旁的批注标签（N 条批注 · 悬浮看全部内容） ----------
       var chipLayer = document.createElement('div')
       chipLayer.setAttribute('data-annotation-chip', '')
-      chipLayer.style.cssText = 'position:fixed;z-index:1150;display:none;align-items:center;gap:4px;height:22px;padding:0 10px;border-radius:11px;border:1px solid var(--dsw-alias-border-inverted);background:var(--dsw-specific-menu,#2c2c2e);box-shadow:var(--dsw-shadow-lv3);font-family:var(--dsw-font-family,system-ui);font-size:11px;color:var(--dsw-alias-label-primary);cursor:default;animation:dsh-ann-pop .12s var(--ds-ease-in-out, ease);'
+      chipLayer.className = 'dsh-ann-composer-chip'
+      chipLayer.style.display = 'none'
       document.body.appendChild(chipLayer)
       var tipLayer = document.createElement('div')
       tipLayer.setAttribute('data-annotation-tip-layer', '')
       document.body.appendChild(tipLayer)
 
       function updateChip() {
-        if (ui.quotes.length === 0) {
+        var chatItems = chatQuotes()
+        var oldCards = document.querySelectorAll('[data-composer-card][data-dsh-ann-count]')
+        if (chatItems.length === 0) {
           chipLayer.style.display = 'none'
+          chipLayer.removeAttribute('data-count')
+          document.documentElement.removeAttribute('data-dsh-ann-has-reference')
+          for (var oc = 0; oc < oldCards.length; oc++) oldCards[oc].removeAttribute('data-dsh-ann-count')
+          if (chipLayer.parentNode !== document.body) document.body.appendChild(chipLayer)
           tipLayer.textContent = ''
           return
         }
-        chipLayer.textContent = ''
-        var b = document.createElement('b')
-        b.style.cssText = 'color:var(--dsw-alias-text-accent,#4c9aff);font-weight:700;'
-        b.textContent = String(ui.quotes.length)
-        chipLayer.appendChild(b)
-        chipLayer.appendChild(document.createTextNode('条批注'))
+        // 使用 composer 的单个 CSS 伪元素显示计数，不再创建悬浮副本，杜绝重影。
+        chipLayer.style.display = 'none'
         var card = document.querySelector('[data-composer-card]')
         if (card === null) { chipLayer.style.display = 'none'; return }
-        var r = card.getBoundingClientRect()
-        var w = chipLayer.offsetWidth || 80
-        chipLayer.style.left = Math.max(8, r.right - w - 12) + 'px'
-        chipLayer.style.top = Math.max(8, r.top - 30) + 'px'
-        chipLayer.style.display = 'flex'
+        if (!document.documentElement.hasAttribute('data-dsh-ann-has-reference')) {
+          document.documentElement.setAttribute('data-dsh-ann-has-reference', '')
+        }
+        for (var oc2 = 0; oc2 < oldCards.length; oc2++) {
+          if (oldCards[oc2] !== card) oldCards[oc2].removeAttribute('data-dsh-ann-count')
+        }
+        var nextCount = chatItems.length + ' 条引用'
+        if (card.getAttribute('data-dsh-ann-count') !== nextCount) {
+          card.setAttribute('data-dsh-ann-count', nextCount)
+        }
       }
 
       // 悬停宽限：标签与面板间有间隙，鼠标跨越间隙的瞬间不在任何元素上——
@@ -1250,21 +1410,27 @@ window.__ModuleLoader__.load({
       }
       chipLayer.addEventListener('mouseenter', function () { cancelHide(); showChipTip() })
       chipLayer.addEventListener('mouseleave', scheduleHide)
+      chipLayer.addEventListener('click', function (e) {
+        e.stopPropagation()
+        if (tipLayer.childNodes.length > 0) tipLayer.textContent = ''
+        else showChipTip()
+      })
       tipLayer.addEventListener('mouseenter', cancelHide)
       tipLayer.addEventListener('mouseleave', scheduleHide)
 
       function showChipTip() {
-        if (ui.quotes.length === 0) return
+        var chatItems = chatQuotes()
+        if (chatItems.length === 0) return
         tipLayer.textContent = ''
         var el = document.createElement('div')
         el.className = 'dsh-ann-tip'
         el.style.cssText = 'position:fixed;z-index:1160;width:300px;max-width:calc(100vw - 16px);padding:10px 12px;border-radius:12px;border:1px solid var(--dsw-alias-border-inverted);background:var(--dsw-specific-menu,#2c2c2e);box-shadow:var(--dsw-shadow-lv3);font-family:var(--dsw-font-family,system-ui);font-size:12px;color:var(--dsw-alias-label-primary);'
         var head = document.createElement('div')
         head.style.cssText = 'font-weight:600;margin-bottom:6px;'
-        head.textContent = '批注（' + ui.quotes.length + ' 条）'
+        head.textContent = '引用（' + chatItems.length + ' 条）'
         el.appendChild(head)
-        for (var i = 0; i < ui.quotes.length; i++) {
-          var q = ui.quotes[i]
+        for (var i = 0; i < chatItems.length; i++) {
+          var q = chatItems[i]
           var item = document.createElement('div')
           item.style.cssText = 'padding:6px 0;border-top:1px solid var(--dsw-alias-border-strong,#444);'
           var num = document.createElement('span')
@@ -1295,7 +1461,10 @@ window.__ModuleLoader__.load({
           el.appendChild(item)
         }
         tipLayer.appendChild(el)
-        var r2 = chipLayer.getBoundingClientRect()
+        var composerCard = document.querySelector('[data-composer-card][data-dsh-ann-count]')
+        if (composerCard === null) return
+        var cardRect = composerCard.getBoundingClientRect()
+        var r2 = { left: cardRect.left + 14, top: cardRect.top + 12, bottom: cardRect.top + 48 }
         var w2 = 300
         var h2 = el.offsetHeight || 120
         var left = Math.max(8, Math.min(r2.left, window.innerWidth - w2 - 8))
@@ -1305,6 +1474,20 @@ window.__ModuleLoader__.load({
         el.style.top = Math.max(8, top) + 'px'
         el.style.width = w2 + 'px'
       }
+
+      // CSS 伪元素本身不能注册事件；在其 36px 区域点击时打开引用清单。
+      function onComposerReferenceClick(e) {
+        if (chatQuotes().length === 0) return
+        var card = e.target && e.target.closest ? e.target.closest('[data-composer-card][data-dsh-ann-count]') : null
+        if (card === null) return
+        var r = card.getBoundingClientRect()
+        if (e.clientX < r.left + 14 || e.clientX > r.left + 180 || e.clientY < r.top + 12 || e.clientY > r.top + 48) return
+        e.preventDefault()
+        e.stopPropagation()
+        if (tipLayer.childNodes.length > 0) tipLayer.textContent = ''
+        else showChipTip()
+      }
+      document.addEventListener('click', onComposerReferenceClick, true)
 
       // ---------- 发送完成监听（草稿从有内容变空 → 清空批注集） ----------
       var inputUnsub = null
@@ -1321,14 +1504,14 @@ window.__ModuleLoader__.load({
             var d = (sh.state.getSnapshot().draft || '').trim()
             var wasHad = hadDraft
             hadDraft = d !== ''
-            if (ui.quotes.length === 0) return
+            if (chatQuotes().length === 0) return
             // 发送完成：草稿从有内容变空 → 脚标消失、编号下次从 1 开始；
             // 同时在刚发出的用户消息气泡上贴「N 条批注」标签。
             if (wasHad && d === '') {
-              var sentItems = ui.quotes.map(function (q) {
+              var sentItems = chatQuotes().map(function (q) {
                 return { text: q.text, note: q.note || '' }
               })
-              ui.quotes = []
+              ui.quotes = ui.quotes.filter(function (q) { return q.kind !== 'chat' })
               tipLayer.textContent = ''
               updateChip()
               renderMarkers()
@@ -1427,7 +1610,7 @@ window.__ModuleLoader__.load({
         var bubble = row.querySelector('[class*="bubble"]') || row
         var tag = document.createElement('span')
         tag.setAttribute('data-annotation-bubble-tag', '')
-        tag.textContent = '批注 ×' + items.length
+        tag.textContent = '引用 ×' + items.length
         tag.style.cssText = 'display:inline-flex;align-items:center;height:18px;padding:0 8px;margin:4px 0 0 4px;border-radius:9px;border:1px solid var(--dsw-alias-border-inverted);background:var(--dsw-specific-menu,#2c2c2e);color:var(--dsw-alias-label-secondary);font-family:var(--dsw-font-family,system-ui);font-size:10px;cursor:default;'
         ;(function (list) {
           tag.addEventListener('mouseenter', function () {
@@ -1437,7 +1620,7 @@ window.__ModuleLoader__.load({
             el.style.cssText = 'position:fixed;z-index:1160;width:300px;max-width:calc(100vw - 16px);padding:10px 12px;border-radius:12px;border:1px solid var(--dsw-alias-border-inverted);background:var(--dsw-specific-menu,#2c2c2e);box-shadow:var(--dsw-shadow-lv3);font-family:var(--dsw-font-family,system-ui);font-size:12px;color:var(--dsw-alias-label-primary);'
             var head = document.createElement('div')
             head.style.cssText = 'font-weight:600;margin-bottom:6px;'
-            head.textContent = '本消息携带批注（' + list.length + ' 条）'
+            head.textContent = '本消息携带引用（' + list.length + ' 条）'
             el.appendChild(head)
             for (var i = 0; i < list.length; i++) {
               var item = document.createElement('div')
@@ -1644,7 +1827,9 @@ window.__ModuleLoader__.load({
             if (el.hasAttribute('data-pending-steering')) continue
             if (el.querySelector('[data-annotation-bubble-tag]') !== null) continue
             var b = el.querySelector('[class*="bubble"]')
-            if (b === null || (b.textContent || '').indexOf('我批注了以下') === -1) continue
+            if (b === null) continue
+            var bubbleText = b.textContent || ''
+            if (bubbleText.indexOf('我引用了以下') === -1 && bubbleText.indexOf('我批注了以下') === -1) continue
             // 最新一条优先消费发送时暂存的数据；其余从气泡文本反解析（须在隐藏前）。
             var items = null
             if (i === rows.length - 1 && pendingDeco.length > 0) items = pendingDeco.pop().items
@@ -1655,8 +1840,8 @@ window.__ModuleLoader__.load({
             // 兜底 watchInputDraft 在初始化时会话未加载时失效的场景：若不清空，
             // 之后每次在 composer 按 Enter 都会把批注块重新注入草稿，且 setDraft
             // 可能打断输入法合成（中文上不了屏）。
-            if (ui.quotes.length > 0) {
-              ui.quotes = []
+            if (chatQuotes().length > 0) {
+              ui.quotes = ui.quotes.filter(function (q) { return q.kind !== 'chat' })
               updateChip()
               renderMarkers()
             }
@@ -1701,6 +1886,8 @@ window.__ModuleLoader__.load({
         document.removeEventListener('keydown', onKeyDown, true)
         document.removeEventListener('compositionstart', markImeComposing, true)
         document.removeEventListener('compositionend', markImeEnded, true)
+        document.removeEventListener('click', onComposerReferenceClick, true)
+        window.removeEventListener('dsh:add-to-conversation', onExternalAddToChat)
         if (imeClearTimer !== null) { clearTimeout(imeClearTimer); imeClearTimer = null }
         window.removeEventListener('scroll', onLayoutChange, true)
         window.removeEventListener('resize', onLayoutChange)
