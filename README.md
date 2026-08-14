@@ -4,6 +4,8 @@
 
 **English** · [简体中文](./README.zh-CN.md)
 
+[Complete Windows installation guide (简体中文)](./INSTALL.zh-CN.md)
+
 </div>
 
 <p align="center">Selection references and annotations for DSH Web: select text → Add to conversation / Annotate → continue with a Codex-style reference chip.</p>

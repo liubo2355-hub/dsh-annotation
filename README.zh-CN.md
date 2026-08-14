@@ -4,6 +4,8 @@
 
 [English](./README.md) · **简体中文**
 
+[Windows 完整安装与使用说明](./INSTALL.zh-CN.md)
+
 </div>
 
 <p align="center">DSH Web 引用与批注插件：选文字 → 添加到对话 / 批注 → 通过 Codex 风格引用气泡继续提问</p>
