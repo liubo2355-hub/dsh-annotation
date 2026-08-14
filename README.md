@@ -6,7 +6,7 @@
 
 </div>
 
-<p align="center">Selection-annotation plugin for DSH Web: select text → annotate → press Enter to send it along with your message; the model replies to each annotation by number.</p>
+<p align="center">Selection references and annotations for DSH Web: select text → Add to conversation / Annotate → continue with a Codex-style reference chip.</p>
 
 <p align="center">
   <img src="https://badgen.net/badge/license/MIT/blue" alt="license">
@@ -16,7 +16,7 @@
 <img width="2940" height="1770" alt="image" src="https://github.com/user-attachments/assets/8b2610d0-3d00-41be-b314-bac2fe616787" />
 <img width="2940" height="1770" alt="image" src="https://github.com/user-attachments/assets/9b66deea-3786-4296-9b0d-52873a15f5e1" />
 
-Select any text in an assistant reply to annotate it (the annotation body may be left empty = just mark the passage). Annotations accumulate across messages and turns. An **Annotations ×N** chip appears next to the input box — hover to view all annotations, remove them one by one. Press Enter and the annotation block goes to the model together with whatever question is in the input box. **The annotation block never shows up as text in your own message bubble** — only the question plus the chip (content visible on hover; hidden before paint, zero flicker). The model replies with `Annotation 1: …` … `Annotation N: …`, one per annotation, and every Annotation label in the reply is a hoverable chip showing the annotated passage and your note.
+Select text in an assistant reply or the right sidebar and choose one of two independent actions. **Add to conversation** creates an `N references` chip in the composer while keeping the input editable. **Annotate** stores only the highlight, numbered marker, and optional note; it does not silently add the passage to the conversation. Both actions may be used on the same passage and removed independently.
 
 Form: official **bundle plugin** (`dsh.bundle` + a `dsh.client` declaration in package.json, injected into the browser via client-modules; the Node half is an empty implementation). **Zero core changes** — no DSH files are touched; `cordis.patch.yml` only inserts its own id once, and the profile patch stays `[]`.
 
@@ -24,8 +24,12 @@ Form: official **bundle plugin** (`dsh.bundle` + a `dsh.client` declaration in p
 
 | Feature | Description |
 |---|---|
+| Add to conversation | Add selected text directly to the composer as a Codex-style `N references` chip while continuing to type normally |
 | Select-to-annotate | Select assistant text → toolbar "Annotate" → write your note (may be empty); dismiss by clicking elsewhere or pressing Esc |
-| Numbered marker + highlight | A blue numbered marker + highlight anchored to the passage, viewport-anchored with collision avoidance, never lost when scrolled out of view |
+| Independent modes | Annotation does not imply a reference and a reference does not imply an annotation; the same passage may use both |
+| Main chat + sidebar parity | Assistant replies, sidebar text editors, and Markdown previews share the same Add / Annotate actions |
+| Numbered marker + highlight | Markers remain anchored to visible text and hide when offscreen or covered by the header/composer |
+| Flicker-free scrolling | Existing overlay nodes are reused and only their coordinates change while scrolling |
 | Cross-turn collection | Any number of annotations accumulate across messages/turns, numbered from 1 |
 | "Annotations ×N" chip | Small chip beside the input box; hover shows every annotation, deletable individually |
 | Enter sends with your message | Annotation block + the question in the input box are sent to the model together (the model receives the full content) |
@@ -36,7 +40,8 @@ Form: official **bundle plugin** (`dsh.bundle` + a `dsh.client` declaration in p
 ## Interaction flow
 
 ```
-Select assistant text ──▶ Toolbar "Annotate" ──▶ Write note / save empty ──▶ Blue numbered marker + highlight
+Select assistant/sidebar text ──┬─▶ "Add to conversation" ──▶ `N references` composer chip ──▶ Keep typing
+                               └─▶ "Annotate" ──▶ Write note / save empty ──▶ Numbered marker + highlight
         ▲                                                        │
         └────────────── any number, accumulate across turns ◀────┘
                                 │
@@ -54,7 +59,7 @@ Select assistant text ──▶ Toolbar "Annotate" ──▶ Write note / save e
 
 ```sh
 # Public GitHub install (works without an npm account)
-dsh plugin --profile web add git+https://github.com/omdsh-dev/dsh-annotation.git
+dsh plugin --profile web add git+https://github.com/liubo2355-hub/dsh-annotation.git
 # local path install (development / debugging)
 cd /path/to/dsh-annotation
 dsh plugin --profile web add .
@@ -92,6 +97,7 @@ curl -s -o /dev/null -w '%{http_code}\n' "http://127.0.0.1:3080/plugins/@omdsh-d
 
 | Version | Highlights |
 |---|---|
+| v1.4.x | Independent Add/Annotate actions, Codex-style reference chip, sidebar parity, flicker-free scrolling, and overlay occlusion clipping |
 | v1.3.x | Numbered reply correspondence: format-instruction injection + hoverable `Annotation N:` chips (TreeWalker snapshot fix) |
 | v1.2.x | Hidden annotation block in bubble: MutationObserver microtask zero-flicker + polling fallback + historical-message repair |
 | v1.x | Self-contained annotation flow (replaces the v0.9 chip design): capture-Enter assembles the block and sends it with the message |
